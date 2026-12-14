@@ -5,6 +5,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const pool = require("./db");
 
 const app = express();
 
@@ -37,16 +38,36 @@ app.get("/", (req, res) => {
   });
 });
 
-// HEALTH CHECK
+// API HEALTH CHECK
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message: "Bitcoin Miner API is running.",
-    timestamp: new Date().toISOString()
+    message: "Bitcoin Miner API is running."
   });
 });
 
-// DATABASE CONNECTION WILL BE ADDED NEXT
+// DATABASE CONNECTION TEST
+app.get("/api/db-status", async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT NOW() AS database_time"
+    );
+
+    res.json({
+      success: true,
+      database: "Connected",
+      timestamp: result.rows[0].database_time
+    });
+
+  } catch (error) {
+    console.error("Database check failed:", error.message);
+
+    res.status(503).json({
+      success: false,
+      database: "Unavailable"
+    });
+  }
+});
 
 // 404 HANDLER
 app.use((req, res) => {
