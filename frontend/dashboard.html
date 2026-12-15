@@ -1,0 +1,189 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personal Dashboard | Bitcoin Miner</title>
+  <link rel="stylesheet" href="style.css">
+
+  <style>
+    body {
+      background: #0b1119;
+      color: #f5f6f8;
+      font-family: Arial, sans-serif;
+      margin: 0;
+    }
+
+    .dashboard {
+      width: min(1100px, 92%);
+      margin: 40px auto;
+    }
+
+    .topbar, .account-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      color: #e5b83d;
+      font-weight: bold;
+      font-size: 22px;
+    }
+
+    button {
+      background: #e5b83d;
+      color: #111;
+      border: 0;
+      border-radius: 7px;
+      padding: 12px 20px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .account-header {
+      margin: 45px 0 25px;
+    }
+
+    .account-header h1 {
+      margin: 5px 0;
+    }
+
+    .muted {
+      color: #9aa7b5;
+    }
+
+    .notice {
+      background: #332b16;
+      border: 1px solid #8c702e;
+      color: #f5d477;
+      padding: 16px;
+      border-radius: 9px;
+      line-height: 1.6;
+      margin-bottom: 25px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+    }
+
+    .card, .panel {
+      background: #121c28;
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+
+    .card span {
+      color: #9aa7b5;
+      font-size: 12px;
+    }
+
+    .card h2 {
+      color: #e5b83d;
+      font-size: 22px;
+      overflow-wrap: anywhere;
+    }
+
+    .panel h3 {
+      margin-top: 0;
+      color: #e5b83d;
+    }
+
+    .record {
+      padding: 13px 0;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      line-height: 1.7;
+    }
+
+    .record:last-child {
+      border: 0;
+    }
+
+    #message {
+      color: #f5d477;
+      margin: 15px 0;
+    }
+
+    @media(max-width: 500px) {
+      .dashboard { margin: 25px auto; }
+      .account-header { margin-top: 30px; }
+      .card, .panel { padding: 17px; }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="dashboard">
+    <div class="topbar">
+      <div class="brand">₿ BITCOIN MINER</div>
+      <button id="logoutButton">Logout</button>
+    </div>
+
+    <section class="account-header">
+      <div>
+        <span class="muted">PERSONAL ACCOUNT</span>
+        <h1>Welcome, <span id="customerName">Miner</span></h1>
+        <p class="muted" id="customerEmail">Loading account...</p>
+      </div>
+    </section>
+
+    <div class="notice">
+      <strong>Educational Mining Simulator</strong><br>
+      All displayed mining earnings are simulated and have no real monetary value.
+      They are not real Bitcoin and cannot be withdrawn.
+    </div>
+
+    <p id="message" role="status"></p>
+
+    <section class="grid">
+      <article class="card">
+        <span>SIMULATED BTC BALANCE</span>
+        <h2 id="balance">0.000000000000 BTC</h2>
+        <p class="muted">Private simulator record</p>
+      </article>
+
+      <article class="card">
+        <span>TOTAL MINING SESSIONS</span>
+        <h2 id="totalSessions">0</h2>
+        <p class="muted">Recorded sessions</p>
+      </article>
+
+      <article class="card">
+        <span>ACTIVE SESSIONS</span>
+        <h2 id="activeSessions">0</h2>
+        <p class="muted">Currently running records</p>
+      </article>
+
+      <article class="card">
+        <span>EARNINGS RECORDS</span>
+        <h2 id="earningsRecords">0</h2>
+        <p class="muted">Simulated entries</p>
+      </article>
+    </section>
+
+    <section class="panel">
+      <h3>Latest Mining Session</h3>
+      <div id="latestSession">No mining session recorded yet.</div>
+    </section>
+
+    <section class="panel">
+      <h3>Recent Mining Sessions</h3>
+      <div id="recentSessions">Loading...</div>
+    </section>
+
+    <section class="panel">
+      <h3>Recent Simulated Earnings</h3>
+      <div id="recentEarnings">Loading...</div>
+    </section>
+  </main>
+
+  <script src="dashboard.js"></script>
+</body>
+</html>
