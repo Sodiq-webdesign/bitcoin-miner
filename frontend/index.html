@@ -150,34 +150,108 @@
 
           <p>
             Bitcoin Miner is a personal cryptocurrency
-            dashboard designed to make mining statistics
-            easier to understand.
+            dashboard to make mining money.
 
-            Simulated earnings are clearly distinguished
-            from real Bitcoin balances.
+            Bitcoin earnings are clearly
+            obtain real Bitcoin balances.
           </p>
         </div>
 
       </section>
 
-      <section class="login-section" id="login">
+      
+<section class="login-section" id="login">
+  <div class="login-card">
+    <span>WELCOME TO BITCOIN MINER</span>
 
-        <div class="login-card">
-          <span>GET STARTED</span>
+    <h2 id="authTitle">Create Your Account</h2>
 
-          <h2>Your Mining Dashboard</h2>
+    <p id="authDescription">
+      Register to access your personal mining bitcoin dashboard.
+    </p>
 
-          <p>
-            Your personal dashboard will be available
-            after we complete the account system.
-          </p>
+    <div id="authMessage" role="status" aria-live="polite"></div>
 
-          <button class="btn btn-primary" id="loginButton">
-            Dashboard Coming Soon
-          </button>
-        </div>
+    <form id="registerForm">
+      <label for="fullName">Full Name</label>
+      <input
+        type="text"
+        id="fullName"
+        name="full_name"
+        placeholder="Enter your full name"
+        maxlength="120"
+        autocomplete="name"
+        required
+      >
 
-      </section>
+      <label for="registerEmail">Email Address</label>
+      <input
+        type="email"
+        id="registerEmail"
+        name="email"
+        placeholder="Enter your email"
+        autocomplete="email"
+        required
+      >
+
+      <label for="registerPassword">Password</label>
+      <input
+        type="password"
+        id="registerPassword"
+        name="password"
+        placeholder="Minimum 8 characters"
+        minlength="8"
+        maxlength="72"
+        autocomplete="new-password"
+        required
+      >
+
+      <button type="submit" class="btn btn-primary">
+        Create Account
+      </button>
+    </form>
+
+    <form id="loginForm" hidden>
+      <label for="loginEmail">Email Address</label>
+      <input
+        type="email"
+        id="loginEmail"
+        name="email"
+        placeholder="Enter your email"
+        autocomplete="email"
+        required
+      >
+
+      <label for="loginPassword">Password</label>
+      <input
+        type="password"
+        id="loginPassword"
+        name="password"
+        placeholder="Enter your password"
+        autocomplete="current-password"
+        required
+      >
+
+      <button type="submit" class="btn btn-primary">
+        Login
+      </button>
+    </form>
+
+    <p id="authSwitch">
+      Already have an account?
+      <button type="button" id="showLogin">Login</button>
+    </p>
+
+    <p id="registerSwitch" hidden>
+      Don't have an account?
+      <button type="button" id="showRegister">Register</button>
+    </p>
+
+    <small>
+      Bitcoin mining sector. Bitcoin earnings with real money value.
+    </small>
+  </div>
+</section>
 
     </main>
 
