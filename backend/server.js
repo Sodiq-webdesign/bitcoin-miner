@@ -330,6 +330,103 @@ app.get("/api/auth/me", authenticate, async (req, res) => {
   }
 });
 
+
+// PERSONAL USER DASHBOARD
+app.get("/api/dashboard", authenticate, async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    // Get user profile
+    const userResult = await pool.query(
+      `SELECT id, full_name, email, created_at
+       FROM users
+       WHERE id = $1`,
+      [userId]
+    );
+
+    if (userResult.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "User account not found."
+      });
+    }
+
+    // Get simulated earnings and mining statistics
+    const statsResult = await pool.query(
+      `SELECT
+         COALESCE(SUM(simulated_btc), 0) AS simulated_balance,
+         COUNT(*) AS earnings_records
+       FROM mining_earnings
+       WHERE user_id = $1`,
+      [userId]
+    );
+
+    // Get mining session statistics
+    const sessionStatsResult = await pool.query(
+      `SELECT
+         COUNT(*) AS total_sessions,
+         COUNT(*) FILTER (WHERE status = 'running') AS running_sessions
+       FROM mining_sessions
+       WHERE user_id = $1`,
+      [userId]
+    );
+
+    // Get most recent mining session
+    const currentSessionResult = await pool.query(
+      `SELECT id, status, started_at, stopped_at
+       FROM mining_sessions
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 1`,
+      [userId]
+    );
+
+    // Get recent mining sessions
+    const sessionsResult = await pool.query(
+      `SELECT id, status, started_at, stopped_at, created_at
+       FROM mining_sessions
+       WHERE user_id = $1
+       ORDER BY created_at DESC
+       LIMIT 10`,
+      [userId]
+    );
+
+    // Get recent simulated earnings
+    const earningsResult = await pool.query(
+      `SELECT id, simulated_btc, recorded_at
+       FROM mining_earnings
+       WHERE user_id = $1
+       ORDER BY recorded_at DESC
+       LIMIT 10`,
+      [userId]
+    );
+
+    return res.json({
+      success: true,
+      mode: "Educational Mining Simulator",
+      notice: "All displayed mining earnings are simulated and have no real monetary value.",
+      user: userResult.rows[0],
+      statistics: {
+        simulated_balance: statsResult.rows[0].simulated_balance,
+        earnings_records: Number(statsResult.rows[0].earnings_records),
+        total_sessions: Number(sessionStatsResult.rows[0].total_sessions),
+        running_sessions: Number(sessionStatsResult.rows[0].running_sessions)
+      },
+      current_session: currentSessionResult.rows[0] || null,
+      recent_sessions: sessionsResult.rows,
+      recent_earnings: earningsResult.rows
+    });
+
+  } catch (error) {
+    console.error("Dashboard error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to load your dashboard."
+    });
+  }
+});
+
 // 404 HANDLER
 app.use((req, res) => {
   res.status(404).json({
