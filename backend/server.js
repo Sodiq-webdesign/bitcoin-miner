@@ -15,8 +15,19 @@ app.set("trust proxy", 1);
 
 app.use(helmet());
 
+const allowedOrigins = [
+  "https://bitcoin-miner-amdx.netlify.app",
+  "http://localhost:5500"
+];
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:5500",
+  origin: function (origin, callback) {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Origin not allowed by CORS"));
+  },
   credentials: true
 }));
 
