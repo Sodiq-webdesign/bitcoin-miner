@@ -5,6 +5,8 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const pool = require("./db");
 
 const app = express();
@@ -26,6 +28,66 @@ app.use(rateLimit({
   standardHeaders: "draft-7",
   legacyHeaders: false
 }));
+
+// AUTHENTICATION RATE LIMIT
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many attempts. Please try again later."
+  }
+});
+
+// JWT TOKEN CREATION
+function createToken(user) {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured.");
+  }
+
+  return jwt.sign(
+    {
+      id: user.id,
+      email: user.email
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: "1d",
+      issuer: "bitcoin-miner"
+    }
+  );
+}
+
+// AUTHENTICATION MIDDLEWARE
+function authenticate(req, res, next) {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    return res.status(401).json({
+      success: false,
+      message: "Please log in to continue."
+    });
+  }
+
+  const token = authHeader.split(" ")[1];
+
+  try {
+    req.user = jwt.verify(
+      token,
+      process.env.JWT_SECRET,
+      { issuer: "bitcoin-miner" }
+    );
+
+    next();
+  } catch (error) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired login session."
+    });
+  }
+}
 
 // ROOT ROUTE
 app.get("/", (req, res) => {
@@ -65,6 +127,194 @@ app.get("/api/db-status", async (req, res) => {
     res.status(503).json({
       success: false,
       database: "Unavailable"
+    });
+  }
+});
+
+// USER REGISTRATION
+app.post(
+  "/api/auth/register",
+  authLimiter,
+  async (req, res) => {
+    try {
+      const fullName = String(req.body.full_name || "").trim();
+      const email = String(req.body.email || "").trim().toLowerCase();
+      const password = String(req.body.password || "");
+
+      if (!fullName || !email || !password) {
+        return res.status(400).json({
+          success: false,
+          message: "Please complete all fields."
+        });
+      }
+
+      if (fullName.length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: "Full name is too long."
+        });
+      }
+
+      if (
+        email.length > 255 ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Please enter a valid email address."
+        });
+      }
+
+      if (password.length < 8 || password.length > 72) {
+        return res.status(400).json({
+          success: false,
+          message: "Password must be between 8 and 72 characters."
+        });
+      }
+
+      const existingUser = await pool.query(
+        "SELECT id FROM users WHERE email = $1",
+        [email]
+      );
+
+      if (existingUser.rows.length > 0) {
+        return res.status(409).json({
+          success: false,
+          message: "An account with this email already exists."
+        });
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const result = await pool.query(
+        `INSERT INTO users (full_name, email, password_hash)
+         VALUES ($1, $2, $3)
+         RETURNING id, full_name, email, created_at`,
+        [fullName, email, passwordHash]
+      );
+
+      const user = result.rows[0];
+      const token = createToken(user);
+
+      return res.status(201).json({
+        success: true,
+        message: "Account created successfully.",
+        token,
+        user
+      });
+
+    } catch (error) {
+      if (error.code === "23505") {
+        return res.status(409).json({
+          success: false,
+          message: "An account with this email already exists."
+        });
+      }
+
+      console.error("Registration error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to create your account right now."
+      });
+    }
+  }
+);
+
+// USER LOGIN
+app.post(
+  "/api/auth/login",
+  authLimiter,
+  async (req, res) => {
+    try {
+      const email = String(req.body.email || "").trim().toLowerCase();
+      const password = String(req.body.password || "");
+
+      if (!email || !password) {
+        return res.status(400).json({
+          success: false,
+          message: "Email and password are required."
+        });
+      }
+
+      const result = await pool.query(
+        `SELECT id, full_name, email, password_hash, created_at
+         FROM users
+         WHERE email = $1`,
+        [email]
+      );
+
+      const user = result.rows[0];
+
+      if (!user) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid email or password."
+        });
+      }
+
+      const passwordMatches = await bcrypt.compare(
+        password,
+        user.password_hash
+      );
+
+      if (!passwordMatches) {
+        return res.status(401).json({
+          success: false,
+          message: "Invalid email or password."
+        });
+      }
+
+      const token = createToken(user);
+
+      delete user.password_hash;
+
+      return res.json({
+        success: true,
+        message: "Login successful.",
+        token,
+        user
+      });
+
+    } catch (error) {
+      console.error("Login error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to log in right now."
+      });
+    }
+  }
+);
+
+// GET CURRENT LOGGED-IN USER
+app.get("/api/auth/me", authenticate, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, email, created_at
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: "Account not found."
+      });
+    }
+
+    return res.json({
+      success: true,
+      user: result.rows[0]
+    });
+
+  } catch (error) {
+    console.error("User lookup error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to retrieve account."
     });
   }
 });
