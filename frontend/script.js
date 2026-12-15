@@ -2,10 +2,10 @@
 document.addEventListener("DOMContentLoaded", () => {
 
   const API_URL = "https://bitcoin-miner-api.onrender.com";
+  const TOKEN_KEY = "bitcoinMinerToken";
 
   const $ = id => document.getElementById(id);
 
-  // ELEMENTS
   const menuToggle = $("menuToggle");
   const navigation = $("navigation");
 
@@ -22,13 +22,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const showLogin = $("showLogin");
   const showRegister = $("showRegister");
 
-  const dashboard = $("dashboard");
-  const loginSection = $("login");
   const navLogin = $("navLogin");
   const navLogout = $("navLogout");
-  const dashboardLogout = $("dashboardLogout");
-
-  const tokenKey = "bitcoinMinerToken";
 
   // MOBILE NAVIGATION
   if (menuToggle && navigation) {
@@ -56,59 +51,20 @@ document.addEventListener("DOMContentLoaded", () => {
     authMessage.style.color = success ? "#16a34a" : "#dc2626";
   }
 
-  // DASHBOARD MESSAGE
-  function dashboardMessage(message) {
-    const element = $("dashboardMessage");
-
-    if (element) {
-      element.textContent = message;
-    }
-  }
-
-  // SWITCH TO LOGIN
-  if (showLogin) {
-    showLogin.addEventListener("click", () => {
-      registerForm.hidden = true;
-      loginForm.hidden = false;
-
-      authTitle.textContent = "Welcome Back";
-      authDescription.textContent =
-        "Log in to your Bitcoin Miner account.";
-
-      authSwitch.hidden = true;
-      registerSwitch.hidden = false;
-
-      showMessage("");
-    });
-  }
-
-  // SWITCH TO REGISTRATION
-  if (showRegister) {
-    showRegister.addEventListener("click", () => {
-      loginForm.hidden = true;
-      registerForm.hidden = false;
-
-      authTitle.textContent = "Create Your Account";
-      authDescription.textContent =
-        "Register to access your personal mining simulator dashboard.";
-
-      registerSwitch.hidden = true;
-      authSwitch.hidden = false;
-
-      showMessage("");
-    });
-  }
-
   // API REQUEST
   async function apiRequest(endpoint, options = {}) {
+    const { token, ...fetchOptions } = options;
+
     const response = await fetch(API_URL + endpoint, {
-      ...options,
+      ...fetchOptions,
       headers: {
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        ...(options.token
-          ? { Authorization: "Bearer " + options.token }
+        ...(fetchOptions.body
+          ? { "Content-Type": "application/json" }
           : {}),
-        ...options.headers
+        ...(token
+          ? { Authorization: "Bearer " + token }
+          : {}),
+        ...fetchOptions.headers
       }
     });
 
@@ -119,6 +75,46 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     return result;
+  }
+
+  // SWITCH TO LOGIN
+  if (showLogin) {
+    showLogin.addEventListener("click", () => {
+      if (registerForm) registerForm.hidden = true;
+      if (loginForm) loginForm.hidden = false;
+
+      if (authTitle) authTitle.textContent = "Welcome Back";
+
+      if (authDescription) {
+        authDescription.textContent =
+          "Log in to your Bitcoin Miner account.";
+      }
+
+      if (authSwitch) authSwitch.hidden = true;
+      if (registerSwitch) registerSwitch.hidden = false;
+
+      showMessage("");
+    });
+  }
+
+  // SWITCH TO REGISTRATION
+  if (showRegister) {
+    showRegister.addEventListener("click", () => {
+      if (loginForm) loginForm.hidden = true;
+      if (registerForm) registerForm.hidden = false;
+
+      if (authTitle) authTitle.textContent = "Create Your Account";
+
+      if (authDescription) {
+        authDescription.textContent =
+          "Register to access your personal mining simulator dashboard.";
+      }
+
+      if (registerSwitch) registerSwitch.hidden = true;
+      if (authSwitch) authSwitch.hidden = false;
+
+      showMessage("");
+    });
   }
 
   // REGISTRATION
@@ -144,16 +140,18 @@ document.addEventListener("DOMContentLoaded", () => {
         });
 
         registerForm.reset();
-
-        loginForm.hidden = false;
         registerForm.hidden = true;
+        loginForm.hidden = false;
 
-        authTitle.textContent = "Account Created";
-        authDescription.textContent =
-          "Your account is ready. Please log in.";
+        if (authTitle) authTitle.textContent = "Account Created";
 
-        authSwitch.hidden = true;
-        registerSwitch.hidden = false;
+        if (authDescription) {
+          authDescription.textContent =
+            "Your account is ready. Please log in.";
+        }
+
+        if (authSwitch) authSwitch.hidden = true;
+        if (registerSwitch) registerSwitch.hidden = false;
 
         showMessage(
           "Account created successfully! Please log in.",
@@ -167,160 +165,6 @@ document.addEventListener("DOMContentLoaded", () => {
         button.textContent = "Create Account";
       }
     });
-  }
-
-  // DISPLAY DASHBOARD
-  function openDashboard() {
-    if (dashboard) dashboard.hidden = false;
-    if (loginSection) loginSection.hidden = true;
-
-    if (navLogin) navLogin.hidden = true;
-    if (navLogout) navLogout.hidden = false;
-
-    if (dashboard) {
-      dashboard.scrollIntoView({ behavior: "smooth" });
-    }
-  }
-
-  // DISPLAY AUTHENTICATION
-  function openLogin() {
-    if (dashboard) dashboard.hidden = true;
-    if (loginSection) loginSection.hidden = false;
-
-    if (navLogin) navLogin.hidden = false;
-    if (navLogout) navLogout.hidden = true;
-
-    if (loginSection) {
-      loginSection.scrollIntoView({ behavior: "smooth" });
-    }
-  }
-
-  // SAFE HTML TEXT
-  function escapeHTML(value) {
-    return String(value ?? "").replace(/[&<>"']/g, character => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;"
-    })[character]);
-  }
-
-  // DATE FORMAT
-  function formatDate(value) {
-    if (!value) return "Not available";
-
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-      return "Not available";
-    }
-
-    return date.toLocaleString();
-  }
-
-  // LOAD DASHBOARD DATA
-  async function loadDashboard() {
-    const token = sessionStorage.getItem(tokenKey);
-
-    if (!token) {
-      openLogin();
-      return;
-    }
-
-    dashboardMessage("Loading your account...");
-
-    try {
-      const result = await apiRequest("/api/dashboard", {
-        method: "GET",
-        token
-      });
-
-      const user = result.user || {};
-      const stats = result.statistics || {};
-
-      $("dashboardName").textContent =
-        user.full_name || "Miner";
-
-      $("dashboardEmail").textContent =
-        user.email || "";
-
-      $("simulatedBalance").textContent =
-        Number(stats.btc_balance || 0).toFixed(12) + " BTC";
-
-      $("totalSessions").textContent =
-        Number(stats.total_sessions || 0);
-
-      $("runningSessions").textContent =
-        Number(stats.running_sessions || 0);
-
-      $("earningsRecords").textContent =
-        Number(stats.earnings_records || 0);
-
-      // CURRENT SESSION
-      const current = result.current_session;
-      const currentElement = $("currentSession");
-
-      if (current) {
-        currentElement.textContent =
-          "Status: " + current.status +
-          " | Started: " + formatDate(current.started_at);
-      } else {
-        currentElement.textContent =
-          "No mining session recorded yet.";
-      }
-
-      // RECENT SESSIONS
-      const sessions = result.recent_sessions || [];
-      const sessionsElement = $("recentSessions");
-
-      if (sessions.length) {
-        sessionsElement.innerHTML = sessions.map(session => `
-          <div class="dashboard-record">
-            <strong>Session #${escapeHTML(session.id)}</strong><br>
-            Status: ${escapeHTML(session.status)}<br>
-            Started: ${escapeHTML(formatDate(session.started_at))}
-          </div>
-        `).join("");
-      } else {
-        sessionsElement.innerHTML =
-          "<p>No sessions available yet.</p>";
-      }
-
-      // RECENT SIMULATED EARNINGS
-      const earnings = result.recent_earnings || [];
-      const earningsElement = $("recentEarnings");
-
-      if (earnings.length) {
-        earningsElement.innerHTML = earnings.map(earning => `
-          <div class="dashboard-record">
-            <strong>+${escapeHTML(
-              Number(earning.mining_btc || 0).toFixed(12)
-            )} BTC</strong><br>
-            Recorded: ${escapeHTML(formatDate(earning.recorded_at))}
-          </div>
-        `).join("");
-      } else {
-        earningsElement.innerHTML =
-          "<p>No earnings records available yet.</p>";
-      }
-
-      dashboardMessage(
-        result.notice ||
-        "Your bitcoin mining dashboard is ready."
-      );
-
-      openDashboard();
-
-    } catch (error) {
-      dashboardMessage(error.message);
-
-      if (/token|authorization|unauthorized|expired/i.test(error.message)) {
-        sessionStorage.removeItem(tokenKey);
-        openLogin();
-        showMessage("Your session has expired. Please log in again.");
-      }
-    }
   }
 
   // LOGIN
@@ -344,11 +188,15 @@ document.addEventListener("DOMContentLoaded", () => {
           })
         });
 
-        sessionStorage.setItem(tokenKey, result.token);
+        if (!result.token) {
+          throw new Error("Login token was not returned.");
+        }
+
+        sessionStorage.setItem(TOKEN_KEY, result.token);
 
         loginForm.reset();
 
-        await loadDashboard();
+        window.location.href = "dashboard.html";
 
       } catch (error) {
         showMessage(error.message);
@@ -361,29 +209,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // LOGOUT
   function logout() {
-    sessionStorage.removeItem(tokenKey);
-
-    openLogin();
-
-    loginForm.hidden = false;
-    registerForm.hidden = true;
-
-    authTitle.textContent = "Welcome Back";
-    authDescription.textContent =
-      "Log in to your Bitcoin Miner account.";
-
-    authSwitch.hidden = true;
-    registerSwitch.hidden = false;
-
-    showMessage("You have logged out successfully.", true);
+    sessionStorage.removeItem(TOKEN_KEY);
+    window.location.replace("index.html");
   }
 
   if (navLogout) {
     navLogout.addEventListener("click", logout);
-  }
-
-  if (dashboardLogout) {
-    dashboardLogout.addEventListener("click", logout);
   }
 
   // DASHBOARD BUTTON
@@ -391,18 +222,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if (heroDashboardButton) {
     heroDashboardButton.addEventListener("click", event => {
-      if (sessionStorage.getItem(tokenKey)) {
+      if (sessionStorage.getItem(TOKEN_KEY)) {
         event.preventDefault();
-        loadDashboard();
+        window.location.href = "dashboard.html";
       }
     });
   }
 
-  // RESTORE EXISTING LOGIN SESSION
-  if (sessionStorage.getItem(tokenKey)) {
-    loadDashboard();
+  // RESTORE LOGIN SESSION
+  if (sessionStorage.getItem(TOKEN_KEY)) {
+    window.location.replace("dashboard.html");
   }
 
-  console.log("Bitcoin Miner dashboard initialized successfully.");
+  console.log("Bitcoin Miner authentication initialized.");
 
 });
