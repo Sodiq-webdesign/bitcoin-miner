@@ -547,3 +547,256 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* =================================
+   AUTHENTICATION FORMS
+================================= */
+
+[hidden] {
+  display: none !important;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.login-card form label {
+  color: var(--white);
+  font-size: 13px;
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.login-card input {
+  width: 100%;
+  padding: 14px 15px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  outline: none;
+  color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.login-card input:focus {
+  border-color: var(--gold);
+}
+
+.login-card form button {
+  width: 100%;
+  margin-top: 15px;
+}
+
+.login-card #authSwitch,
+.login-card #registerSwitch {
+  margin-top: 22px;
+  margin-bottom: 10px;
+}
+
+.login-card #authSwitch button,
+.login-card #registerSwitch button {
+  color: var(--gold);
+  background: none;
+  border: none;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.login-card small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+  margin-top: 20px;
+}
+
+#authMessage {
+  font-size: 13px;
+  margin-top: 12px;
+}
+
+/* =================================
+   DASHBOARD
+================================= */
+
+.dashboard-section {
+  padding: 75px 8%;
+  background:
+    radial-gradient(circle at 90% 0%, rgba(229,184,61,0.07), transparent 35%),
+    var(--background);
+  min-height: 500px;
+}
+
+.dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 35px;
+}
+
+.dashboard-header > div > span {
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.dashboard-header h2 {
+  font-size: 30px;
+  margin-top: 8px;
+}
+
+.dashboard-header p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.simulator-notice {
+  padding: 18px 20px;
+  margin-bottom: 28px;
+  background: rgba(229,184,61,0.08);
+  border: 1px solid rgba(229,184,61,0.25);
+  border-radius: 10px;
+}
+
+.simulator-notice strong {
+  color: var(--gold);
+  font-size: 14px;
+}
+
+.simulator-notice p {
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 5px;
+  line-height: 1.8;
+}
+
+#dashboardMessage {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 15px;
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.dashboard-card {
+  padding: 25px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: 0.3s;
+  min-width: 0;
+}
+
+.dashboard-card:hover {
+  border-color: rgba(229,184,61,0.4);
+  transform: translateY(-3px);
+}
+
+.dashboard-card > span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.dashboard-card h3 {
+  color: var(--gold);
+  font-size: clamp(20px, 3vw, 29px);
+  margin: 12px 0 5px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-card p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.dashboard-panel {
+  padding: 25px;
+  margin-top: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-panel h3 {
+  font-size: 17px;
+  margin-bottom: 18px;
+}
+
+.dashboard-panel p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dashboard-panel .dashboard-record {
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.dashboard-panel .dashboard-record strong {
+  color: var(--white);
+}
+
+#navLogout {
+  padding: 9px 18px;
+  background: transparent;
+  border: 1px solid var(--gold);
+  border-radius: 7px;
+  color: var(--gold);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* =================================
+   MOBILE DASHBOARD
+================================= */
+
+@media (max-width: 650px) {
+  .dashboard-section {
+    padding: 55px 6%;
+  }
+
+  .dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .dashboard-header h2 {
+    font-size: 25px;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .dashboard-card {
+    padding: 22px;
+  }
+
+  .dashboard-panel {
+    padding: 20px;
+  }
+
+  #navLogout {
+    width: 100%;
+    text-align: left;
+  }
+}
