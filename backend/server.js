@@ -332,6 +332,7 @@ app.get("/api/auth/me", authenticate, async (req, res) => {
 });
 
 
+
 // PERSONAL USER DASHBOARD
 app.get("/api/dashboard", authenticate, async (req, res) => {
   try {
@@ -352,10 +353,10 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
       });
     }
 
-    // Get btc earnings and mining statistics
+    // Get simulated earnings statistics
     const statsResult = await pool.query(
       `SELECT
-         COALESCE(SUM(mining_btc), 0) AS btc_balance,
+         COALESCE(SUM(simulated_btc), 0) AS simulated_balance,
          COUNT(*) AS earnings_records
        FROM mining_earnings
        WHERE user_id = $1`,
@@ -366,13 +367,15 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
     const sessionStatsResult = await pool.query(
       `SELECT
          COUNT(*) AS total_sessions,
-         COUNT(*) FILTER (WHERE status = 'running') AS running_sessions
+         COUNT(*) FILTER (
+           WHERE status = 'running'
+         ) AS running_sessions
        FROM mining_sessions
        WHERE user_id = $1`,
       [userId]
     );
 
-    // Get most recent mining session
+    // Get latest mining session
     const currentSessionResult = await pool.query(
       `SELECT id, status, started_at, stopped_at
        FROM mining_sessions
@@ -392,9 +395,9 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
       [userId]
     );
 
-    // Get recent btc earnings
+    // Get recent simulated earnings
     const earningsResult = await pool.query(
-      `SELECT id, mining_btc, recorded_at
+      `SELECT id, simulated_btc, recorded_at
        FROM mining_earnings
        WHERE user_id = $1
        ORDER BY recorded_at DESC
@@ -404,14 +407,18 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
 
     return res.json({
       success: true,
-      mode: "Bitcoin Mining",
-      notice: "All displayed mining earnings are real and have a real monetary value.",
+      mode: "Educational Mining Simulator",
+      notice: "All displayed mining earnings are simulated and have no real monetary value.",
       user: userResult.rows[0],
       statistics: {
-        btc_balance: statsResult.rows[0].btc_balance,
-        earnings_records: Number(statsResult.rows[0].earnings_records),
-        total_sessions: Number(sessionStatsResult.rows[0].total_sessions),
-        running_sessions: Number(sessionStatsResult.rows[0].running_sessions)
+        simulated_balance:
+          statsResult.rows[0].simulated_balance,
+        earnings_records:
+          Number(statsResult.rows[0].earnings_records),
+        total_sessions:
+          Number(sessionStatsResult.rows[0].total_sessions),
+        running_sessions:
+          Number(sessionStatsResult.rows[0].running_sessions)
       },
       current_session: currentSessionResult.rows[0] || null,
       recent_sessions: sessionsResult.rows,
@@ -419,7 +426,7 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
     });
 
   } catch (error) {
-    console.error("Dashboard error:", error.message);
+    console.error("Dashboard error:", error);
 
     return res.status(500).json({
       success: false,
@@ -428,27 +435,3 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
   }
 });
 
-// 404 HANDLER
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "API endpoint not found."
-  });
-});
-
-// ERROR HANDLER
-app.use((err, req, res, next) => {
-  console.error("Server error:", err.message);
-
-  res.status(500).json({
-    success: false,
-    message: "An unexpected server error occurred."
-  });
-});
-
-// START SERVER
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Bitcoin Miner API running on port ${PORT}`);
-});
