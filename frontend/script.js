@@ -107,7 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       if (authDescription) {
         authDescription.textContent =
-          "Register to access your personal mining simulator dashboard.";
+          "Register to access your personal mining dashboard.";
       }
 
       if (registerSwitch) registerSwitch.hidden = true;
