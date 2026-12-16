@@ -347,11 +347,19 @@ app.post(
   }
 );
 
+
 // GET CURRENT LOGGED-IN USER
 app.get("/api/auth/me", authenticate, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT id, full_name, email, created_at
+      `SELECT
+         id,
+         full_name,
+         email,
+         phone_number,
+         gender,
+         bitcoin_wallet_address,
+         created_at
        FROM users
        WHERE id = $1`,
       [req.user.id]
@@ -378,8 +386,6 @@ app.get("/api/auth/me", authenticate, async (req, res) => {
     });
   }
 });
-
-
 
 // PERSONAL USER DASHBOARD
 app.get("/api/dashboard", authenticate, async (req, res) => {
