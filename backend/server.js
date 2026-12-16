@@ -142,6 +142,7 @@ app.get("/api/db-status", async (req, res) => {
   }
 });
 
+
 // USER REGISTRATION
 app.post(
   "/api/auth/register",
@@ -151,11 +152,16 @@ app.post(
       const fullName = String(req.body.full_name || "").trim();
       const email = String(req.body.email || "").trim().toLowerCase();
       const password = String(req.body.password || "");
+      const phoneNumber = String(req.body.phone_number || "").trim();
+      const gender = String(req.body.gender || "").trim().toLowerCase();
+      const bitcoinWalletAddress = String(
+        req.body.bitcoin_wallet_address || ""
+      ).trim();
 
-      if (!fullName || !email || !password) {
+      if (!fullName || !email || !password || !phoneNumber || !gender) {
         return res.status(400).json({
           success: false,
-          message: "Please complete all fields."
+          message: "Please complete all required fields."
         });
       }
 
@@ -183,6 +189,27 @@ app.post(
         });
       }
 
+      if (phoneNumber.length > 30) {
+        return res.status(400).json({
+          success: false,
+          message: "Phone number is too long."
+        });
+      }
+
+      if (!["male", "female", "prefer not to say"].includes(gender)) {
+        return res.status(400).json({
+          success: false,
+          message: "Please select a valid gender option."
+        });
+      }
+
+      if (bitcoinWalletAddress.length > 120) {
+        return res.status(400).json({
+          success: false,
+          message: "Bitcoin wallet address is too long."
+        });
+      }
+
       const existingUser = await pool.query(
         "SELECT id FROM users WHERE email = $1",
         [email]
@@ -198,10 +225,32 @@ app.post(
       const passwordHash = await bcrypt.hash(password, 12);
 
       const result = await pool.query(
-        `INSERT INTO users (full_name, email, password_hash)
-         VALUES ($1, $2, $3)
-         RETURNING id, full_name, email, created_at`,
-        [fullName, email, passwordHash]
+        `INSERT INTO users (
+          full_name,
+          email,
+          password_hash,
+          phone_number,
+          gender,
+          bitcoin_wallet_address,
+          role
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, 'customer')
+        RETURNING
+          id,
+          full_name,
+          email,
+          phone_number,
+          gender,
+          bitcoin_wallet_address,
+          created_at`,
+        [
+          fullName,
+          email,
+          passwordHash,
+          phoneNumber,
+          gender,
+          bitcoinWalletAddress || null
+        ]
       );
 
       const user = result.rows[0];
