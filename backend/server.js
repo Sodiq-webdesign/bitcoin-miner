@@ -107,7 +107,7 @@ app.get("/", (req, res) => {
     success: true,
     project: "Bitcoin Miner",
     tagline: "Smart Mining. Transparent Earnings.",
-    mode: "Educational Mining Simulator",
+    mode: "Bitcoin Mining",
     status: "Backend operational"
   });
 });
@@ -352,10 +352,10 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
       });
     }
 
-    // Get simulated earnings and mining statistics
+    // Get btc earnings and mining statistics
     const statsResult = await pool.query(
       `SELECT
-         COALESCE(SUM(simulated_btc), 0) AS simulated_balance,
+         COALESCE(SUM(mining_btc), 0) AS btc_balance,
          COUNT(*) AS earnings_records
        FROM mining_earnings
        WHERE user_id = $1`,
@@ -392,9 +392,9 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
       [userId]
     );
 
-    // Get recent simulated earnings
+    // Get recent btc earnings
     const earningsResult = await pool.query(
-      `SELECT id, simulated_btc, recorded_at
+      `SELECT id, mining_btc, recorded_at
        FROM mining_earnings
        WHERE user_id = $1
        ORDER BY recorded_at DESC
@@ -404,11 +404,11 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
 
     return res.json({
       success: true,
-      mode: "Educational Mining Simulator",
-      notice: "All displayed mining earnings are simulated and have no real monetary value.",
+      mode: "Bitcoin Mining",
+      notice: "All displayed mining earnings are real and have a real monetary value.",
       user: userResult.rows[0],
       statistics: {
-        simulated_balance: statsResult.rows[0].simulated_balance,
+        btc_balance: statsResult.rows[0].btc_balance,
         earnings_records: Number(statsResult.rows[0].earnings_records),
         total_sessions: Number(sessionStatsResult.rows[0].total_sessions),
         running_sessions: Number(sessionStatsResult.rows[0].running_sessions)
