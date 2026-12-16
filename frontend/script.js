@@ -117,7 +117,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  
+
 // REGISTRATION
 if (registerForm) {
   registerForm.addEventListener("submit", async event => {
@@ -127,25 +127,30 @@ if (registerForm) {
       'button[type="submit"]'
     );
 
-    button.disabled = true;
-    button.textContent = "Creating Account...";
+    if (button) {
+      button.disabled = true;
+      button.textContent = "Creating Account...";
+    }
 
     try {
       await apiRequest("/api/auth/register", {
         method: "POST",
         body: JSON.stringify({
-          full_name: $("fullName").value.trim(),
-          email: $("registerEmail").value.trim(),
-          phone_number: $("phoneNumber").value.trim(),
-          gender: $("gender").value,
-          bitcoin_wallet_address: $("bitcoinWallet").value.trim(),
-          password: $("registerPassword").value
+          full_name: $("fullName")?.value.trim(),
+          email: $("registerEmail")?.value.trim(),
+          phone_number: $("phoneNumber")?.value.trim(),
+          gender: $("gender")?.value,
+          bitcoin_wallet_address: $("bitcoinWallet")?.value.trim(),
+          password: $("registerPassword")?.value
         })
       });
 
       registerForm.reset();
       registerForm.hidden = true;
-      loginForm.hidden = false;
+
+      if (loginForm) {
+        loginForm.hidden = false;
+      }
 
       if (authTitle) authTitle.textContent = "Account Created";
 
@@ -165,8 +170,10 @@ if (registerForm) {
     } catch (error) {
       showMessage(error.message);
     } finally {
-      button.disabled = false;
-      button.textContent = "Create Account";
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Create Account";
+      }
     }
   });
 }
