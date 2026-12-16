@@ -17,6 +17,7 @@ app.use(helmet());
 
 const allowedOrigins = [
   "https://bitcoin-miner-amdx.netlify.app",
+  "https://bitcoin-miner.k4u2b22.workers.dev",
   "http://localhost:5500"
 ];
 
