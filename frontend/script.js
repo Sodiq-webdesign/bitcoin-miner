@@ -178,6 +178,7 @@ if (registerForm) {
   });
 }
 
+  
   // LOGIN
   if (loginForm) {
     loginForm.addEventListener("submit", async event => {
@@ -187,8 +188,10 @@ if (registerForm) {
         'button[type="submit"]'
       );
 
-      button.disabled = true;
-      button.textContent = "Logging In...";
+      if (button) {
+        button.disabled = true;
+        button.textContent = "Logging In...";
+      }
 
       try {
         const result = await apiRequest("/api/auth/login", {
@@ -207,13 +210,23 @@ if (registerForm) {
 
         loginForm.reset();
 
-        if (data.user && data.user.role === "admin") {
-  window.location.replace("admin.html");
-} else {
-  window.location.replace("dashboard.html");
-}
+        if (result.user && result.user.role === "admin") {
+          window.location.replace("admin.html");
+        } else {
+          window.location.replace("dashboard.html");
+        }
+
+      } catch (error) {
+        showMessage(error.message);
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent = "Login";
+        }
+      }
     });
   }
+
 
   // LOGOUT
   function logout() {
