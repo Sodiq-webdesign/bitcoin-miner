@@ -100,6 +100,40 @@ function authenticate(req, res, next) {
   }
 }
 
+
+// ADMIN AUTHORIZATION MIDDLEWARE
+async function requireAdmin(req, res, next) {
+  try {
+    const result = await pool.query(
+      `SELECT id, role
+       FROM users
+       WHERE id = $1`,
+      [req.user.id]
+    );
+
+    if (
+      result.rows.length === 0 ||
+      result.rows[0].role !== "admin"
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "Administrator access required."
+      });
+    }
+
+    req.admin = result.rows[0];
+    next();
+
+  } catch (error) {
+    console.error("Admin authorization error:", error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to verify administrator access."
+    });
+  }
+}
+
 // ROOT ROUTE
 app.get("/", (req, res) => {
   res.json({
@@ -488,6 +522,214 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
     });
   }
 });
+
+
+ // ADMIN: VIEW ALL CUSTOMERS
+app.get(
+  "/api/admin/customers",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          u.id,
+          u.full_name,
+          u.email,
+          u.phone_number,
+          u.gender,
+          u.bitcoin_wallet_address,
+          u.created_at,
+
+          (
+            SELECT COUNT(*)
+            FROM mining_sessions ms
+            WHERE ms.user_id = u.id
+          ) AS total_sessions,
+
+          (
+            SELECT COUNT(*)
+            FROM mining_sessions ms
+            WHERE ms.user_id = u.id
+            AND ms.status = 'running'
+          ) AS running_sessions,
+
+          (
+            SELECT COALESCE(SUM(me.simulated_btc), 0)
+            FROM mining_earnings me
+            WHERE me.user_id = u.id
+          ) AS simulated_balance
+
+        FROM users u
+        WHERE u.role = 'customer'
+        ORDER BY u.created_at DESC
+      `);
+
+      return res.json({
+        success: true,
+        customers: result.rows
+      });
+
+    } catch (error) {
+      console.error("Admin customer lookup error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to load customers."
+      });
+    }
+  }
+);
+
+
+// ADMIN: START CUSTOMER SIMULATED SESSION
+app.post(
+  "/api/admin/customers/:id/start",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    const customerId = Number(req.params.id);
+
+    if (!Number.isSafeInteger(customerId) || customerId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID."
+      });
+    }
+
+    const client = await pool.connect();
+
+    try {
+      await client.query("BEGIN");
+
+      const customer = await client.query(
+        `SELECT id
+         FROM users
+         WHERE id = $1
+         AND role = 'customer'
+         FOR UPDATE`,
+        [customerId]
+      );
+
+      if (customer.rows.length === 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(404).json({
+          success: false,
+          message: "Customer not found."
+        });
+      }
+
+      const activeSession = await client.query(
+        `SELECT id
+         FROM mining_sessions
+         WHERE user_id = $1
+         AND status = 'running'
+         LIMIT 1`,
+        [customerId]
+      );
+
+      if (activeSession.rows.length > 0) {
+        await client.query("ROLLBACK");
+
+        return res.status(409).json({
+          success: false,
+          message: "This customer already has an active session."
+        });
+      }
+
+      const result = await client.query(
+        `INSERT INTO mining_sessions (
+          user_id,
+          status,
+          started_at
+        )
+        VALUES ($1, 'running', NOW())
+        RETURNING id, user_id, status, started_at, created_at`,
+        [customerId]
+      );
+
+      await client.query("COMMIT");
+
+      return res.status(201).json({
+        success: true,
+        message: "Simulated mining session started.",
+        session: result.rows[0]
+      });
+
+    } catch (error) {
+      await client.query("ROLLBACK");
+
+      console.error("Start session error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to start simulated session."
+      });
+
+    } finally {
+      client.release();
+    }
+  }
+);
+
+
+// ADMIN: STOP CUSTOMER SIMULATED SESSION
+app.post(
+  "/api/admin/customers/:id/stop",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    const customerId = Number(req.params.id);
+
+    if (!Number.isSafeInteger(customerId) || customerId <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid customer ID."
+      });
+    }
+
+    try {
+      const result = await pool.query(
+        `UPDATE mining_sessions
+         SET status = 'stopped',
+             stopped_at = NOW()
+         WHERE id = (
+           SELECT id
+           FROM mining_sessions
+           WHERE user_id = $1
+           AND status = 'running'
+           ORDER BY started_at DESC
+           LIMIT 1
+         )
+         RETURNING id, user_id, status, started_at, stopped_at`,
+        [customerId]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "No active session found for this customer."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Simulated mining session stopped.",
+        session: result.rows[0]
+      });
+
+    } catch (error) {
+      console.error("Stop session error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to stop simulated session."
+      });
+    }
+  }
+);
+
 // START SERVER
 const PORT = process.env.PORT || 5000;
 
