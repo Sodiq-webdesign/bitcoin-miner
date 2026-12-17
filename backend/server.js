@@ -332,9 +332,9 @@ app.post(
       }
 
       const result = await pool.query(
-        `SELECT id, full_name, email, password_hash, created_at
-         FROM users
-         WHERE email = $1`,
+        `SELECT id, full_name, email, password_hash, role, created_at
+FROM users
+WHERE email = $1`,
         [email]
       );
 
