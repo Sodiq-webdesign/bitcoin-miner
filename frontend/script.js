@@ -207,14 +207,11 @@ if (registerForm) {
 
         loginForm.reset();
 
-        window.location.href = "dashboard.html";
-
-      } catch (error) {
-        showMessage(error.message);
-      } finally {
-        button.disabled = false;
-        button.textContent = "Login";
-      }
+        if (data.user && data.user.role === "admin") {
+  window.location.replace("admin.html");
+} else {
+  window.location.replace("dashboard.html");
+}
     });
   }
 
