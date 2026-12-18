@@ -703,6 +703,7 @@ app.get(
 );
 
 
+
 // ADMIN: VERIFY BITCOIN PAYMENT ON BLOCKCHAIN
 app.post(
   "/api/admin/payments/:id/verify",
@@ -744,38 +745,108 @@ app.post(
         });
       }
 
+      // Validate submitted transaction ID.
+      if (!/^[a-fA-F0-9]{64}$/.test(payment.txid || "")) {
+        return res.status(422).json({
+          success: false,
+          message: "Invalid Bitcoin transaction ID."
+        });
+      }
+
+      // Validate payment amount.
+      let submittedSats;
+
+      try {
+        submittedSats = BigInt(payment.amount_sats);
+      } catch {
+        return res.status(422).json({
+          success: false,
+          message: "Invalid submitted payment amount."
+        });
+      }
+
+      if (submittedSats <= 0n) {
+        return res.status(422).json({
+          success: false,
+          message: "Payment amount must be greater than zero."
+        });
+      }
+
+      // Retrieve transaction from Bitcoin blockchain API.
       const txResponse = await fetch(
         `https://mempool.space/api/tx/${payment.txid}`,
         { signal: AbortSignal.timeout(15000) }
       );
 
-      if (!txResponse.ok) {
+      if (txResponse.status === 404) {
         return res.status(422).json({
           success: false,
           message: "Bitcoin transaction was not found."
         });
       }
 
+      if (!txResponse.ok) {
+        throw new Error("Bitcoin transaction service unavailable.");
+      }
+
       const transaction = await txResponse.json();
 
-      const receivedSats = transaction.vout
-        .filter(output => output.scriptpubkey_address === address)
-        .reduce((total, output) => total + BigInt(output.value), 0n);
+      // Ensure returned transaction matches submitted TXID.
+      if (
+        typeof transaction.txid !== "string" ||
+        transaction.txid.toLowerCase() !== payment.txid.toLowerCase()
+      ) {
+        return res.status(422).json({
+          success: false,
+          message: "Transaction ID does not match the blockchain record."
+        });
+      }
 
-      if (receivedSats < BigInt(payment.amount_sats)) {
+      if (!Array.isArray(transaction.vout)) {
+        throw new Error("Invalid transaction output data.");
+      }
+
+      // Calculate the amount sent to the receiving wallet.
+      let receivedSats = 0n;
+
+      for (const output of transaction.vout) {
+        if (
+          output.scriptpubkey_address === address &&
+          Number.isSafeInteger(output.value) &&
+          output.value >= 0
+        ) {
+          receivedSats += BigInt(output.value);
+        }
+      }
+
+      if (receivedSats < submittedSats) {
         return res.status(422).json({
           success: false,
           message: "The transaction does not send the submitted amount to your receiving wallet."
         });
       }
 
-      if (!transaction.status.confirmed) {
+      // Check blockchain confirmation status.
+      if (
+        !transaction.status ||
+        transaction.status.confirmed !== true
+      ) {
         return res.status(409).json({
           success: false,
           message: "Transaction is not yet confirmed on the Bitcoin blockchain."
         });
       }
 
+      const blockHeight = transaction.status.block_height;
+
+      if (
+        !Number.isSafeInteger(blockHeight) ||
+        blockHeight <= 0
+      ) {
+        throw new Error("Invalid transaction block height.");
+      }
+
+      // Retrieve latest Bitcoin block height.
       const tipResponse = await fetch(
         "https://mempool.space/api/blocks/tip/height",
         { signal: AbortSignal.timeout(15000) }
@@ -785,17 +856,32 @@ app.post(
         throw new Error("Unable to check Bitcoin confirmation count.");
       }
 
-      const tipHeight = Number(await tipResponse.text());
-      const confirmations =
-        tipHeight - transaction.status.block_height + 1;
+      const tipText = (await tipResponse.text()).trim();
 
-      if (confirmations < 1) {
+      if (!/^\d+$/.test(tipText)) {
+        throw new Error("Invalid Bitcoin blockchain height.");
+      }
+
+      const tipHeight = Number(tipText);
+
+      if (!Number.isSafeInteger(tipHeight) || tipHeight < blockHeight) {
         return res.status(409).json({
           success: false,
-          message: "Transaction needs at least one confirmation."
+          message: "Unable to establish the current confirmation count."
         });
       }
 
+      const confirmations = tipHeight - blockHeight + 1;
+
+      // Require at least THREE confirmations.
+      if (confirmations < 3) {
+        return res.status(409).json({
+          success: false,
+          message: `Payment has ${confirmations} confirmation(s). At least 3 are required.`
+        });
+      }
+
+      // Atomic update: only one request can confirm a pending payment.
       const update = await pool.query(
         `UPDATE payments
          SET status = 'confirmed',
@@ -821,7 +907,7 @@ app.post(
 
       return res.json({
         success: true,
-        message: "Bitcoin payment independently verified.",
+        message: "Bitcoin payment independently verified with at least 3 confirmations.",
         confirmations,
         payment: update.rows[0]
       });
@@ -836,6 +922,7 @@ app.post(
     }
   }
 );
+
 
 
 // ADMIN: REJECT PAYMENT
