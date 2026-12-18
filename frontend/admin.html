@@ -28,7 +28,7 @@
       font-family: Arial, sans-serif;
     }
 
-    button, input {
+    button, input, textarea {
       font: inherit;
     }
 
@@ -144,7 +144,7 @@
       color: #111;
     }
 
-    .customer {
+    .customer, .payment {
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 17px;
@@ -152,18 +152,18 @@
       overflow-wrap: anywhere;
     }
 
-    .customer-top {
+    .customer-top, .payment-top {
       display: flex;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
     }
 
-    .customer h3 {
+    .customer h3, .payment h3 {
       margin: 0 0 8px;
     }
 
-    .customer-details {
+    .customer-details, .payment-details {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
       gap: 12px;
@@ -189,6 +189,14 @@
       font-weight: bold;
     }
 
+    .status.confirmed {
+      color: #55d994;
+    }
+
+    .status.rejected {
+      color: #ff7777;
+    }
+
     .actions {
       display: flex;
       gap: 10px;
@@ -205,12 +213,31 @@
       color: white;
     }
 
+    .verify {
+      background: #218b58;
+      color: white;
+    }
+
+    .reject {
+      background: #b83b3b;
+      color: white;
+    }
+
     .btn:disabled {
       opacity: .5;
       cursor: not-allowed;
     }
 
-    #message {
+    .txid {
+      word-break: break-all;
+    }
+
+    .empty {
+      color: var(--muted);
+      padding: 15px 0;
+    }
+
+    #message, #paymentMessage {
       color: var(--gold);
       margin: 15px 0;
       line-height: 1.5;
@@ -250,13 +277,14 @@
     <section class="header">
       <p class="muted">ADMINISTRATION PANEL</p>
       <h1>Welcome, Administrator</h1>
-      <p class="muted">Manage customers and simulator sessions.</p>
+      <p class="muted">Manage customers, simulator sessions and customer payments.</p>
     </section>
 
     <div class="notice">
       <strong>Educational Mining Simulator</strong><br>
       All BTC balances and mining sessions shown here are simulated.
       They have no real monetary value and cannot be withdrawn.
+      Customer payments are separate and require blockchain verification.
     </div>
 
     <p id="message" role="status">Checking administrator access...</p>
@@ -281,6 +309,8 @@
         </article>
 
       </div>
+
+      <!-- CUSTOMER MANAGEMENT -->
 
       <section class="panel">
 
@@ -310,11 +340,42 @@
 
       </section>
 
+      <!-- PAYMENT MANAGEMENT -->
+
+      <section class="panel">
+
+        <h2>Payment Management</h2>
+
+        <p class="muted">
+          Review customer Bitcoin payment submissions and verify transactions
+          against the Bitcoin blockchain.
+        </p>
+
+        <div class="toolbar">
+
+          <button
+            class="btn refresh"
+            id="refreshPaymentsButton"
+            type="button"
+          >
+            Refresh Payments
+          </button>
+
+        </div>
+
+        <p id="paymentMessage" role="status"></p>
+
+        <div id="paymentList">
+          Loading payments...
+        </div>
+
+      </section>
+
     </section>
 
   </main>
 
-  <script src="admin.js?v=1"></script>
+  <script src="admin.js?v=2"></script>
 
 </body>
 </html>
