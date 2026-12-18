@@ -182,6 +182,65 @@
       <h3>Recent Simulated Earnings</h3>
       <div id="recentEarnings">Loading...</div>
     </section>
+    
+    
+    <!-- BITCOIN PAYMENT SECTION -->
+    <section class="panel" id="paymentSection">
+      <h3>Bitcoin Payments</h3>
+
+      <p class="muted">
+        Make a Bitcoin payment to the platform's receiving wallet.
+        Payments are subject to independent blockchain verification.
+      </p>
+
+      <div class="card">
+        <span>OFFICIAL BTC RECEIVING ADDRESS</span>
+        <p id="receivingAddress" style="overflow-wrap:anywhere;">
+          Loading wallet address...
+        </p>
+
+        <button type="button" id="copyWalletButton">
+          Copy Wallet Address
+        </button>
+      </div>
+
+      <form id="paymentForm">
+        <label for="paymentAmount">Payment Amount (BTC)</label>
+        <input
+          type="number"
+          id="paymentAmount"
+          min="0.00000001"
+          step="0.00000001"
+          placeholder="Example: 0.001"
+          required
+          style="width:100%;padding:13px;margin:10px 0 18px;box-sizing:border-box;"
+        >
+
+        <label for="paymentTxid">Bitcoin Transaction ID (TXID)</label>
+        <input
+          type="text"
+          id="paymentTxid"
+          minlength="64"
+          maxlength="64"
+          placeholder="Enter your 64-character transaction ID"
+          required
+          style="width:100%;padding:13px;margin:10px 0 18px;box-sizing:border-box;"
+        >
+
+        <button type="submit" id="submitPaymentButton">
+          Submit Payment
+        </button>
+      </form>
+
+      <p id="paymentMessage" role="status"></p>
+
+      <h3>Payment History</h3>
+      <div id="paymentHistory">
+        Loading payment records...
+      </div>
+    </section>
+    <!-- END BITCOIN PAYMENT SECTION -->
+
   </main>
 
   <script src="dashboard.js"></script>
