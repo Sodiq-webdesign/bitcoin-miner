@@ -436,13 +436,18 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  
   // LOAD PAYMENTS
 
-  async function loadPayments() {
+  async function loadPayments(options = {}) {
     if (paymentBusy) return;
 
-    paymentList.textContent = "Loading payments...";
-    showPaymentMessage("Fetching customer payment records...");
+    const silent = options.silent === true;
+
+    if (!silent) {
+      paymentList.textContent = "Loading payments...";
+      showPaymentMessage("Fetching customer payment records...");
+    }
 
     try {
       const data = await apiRequest("/api/admin/payments");
@@ -453,20 +458,25 @@ document.addEventListener("DOMContentLoaded", () => {
 
       renderPayments();
 
-      showPaymentMessage(
-        `${payments.length} payment record(s) loaded.`
-      );
+      if (!silent) {
+        showPaymentMessage(
+          `${payments.length} payment record(s) loaded.`
+        );
+      }
 
     } catch (error) {
       console.error("Payment loading error:", error);
 
       paymentList.textContent = "Unable to load payment records.";
 
-      showPaymentMessage(
-        error.message || "Unable to load payments."
-      );
+      if (!silent) {
+        showPaymentMessage(
+          error.message || "Unable to load payments."
+        );
+      }
     }
   }
+
 
   // VERIFY PAYMENT
 
@@ -504,8 +514,9 @@ document.addEventListener("DOMContentLoaded", () => {
         error.message || "Unable to verify this payment."
       );
 
-    } finally {
+        } finally {
       paymentBusy = false;
+      await loadPayments({ silent: true });
       renderPayments();
     }
   }
@@ -569,8 +580,9 @@ document.addEventListener("DOMContentLoaded", () => {
         error.message || "Unable to reject this payment."
       );
 
-    } finally {
+        } finally {
       paymentBusy = false;
+      await loadPayments({ silent: true });
       renderPayments();
     }
   }
