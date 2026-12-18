@@ -9,7 +9,10 @@ const jwt = require("jsonwebtoken");
 const pool = require("./db");
 
 const app = express();
+const BTC_TESTNET_RECEIVING_ADDRESS =
+  process.env.BTC_TESTNET_RECEIVING_ADDRESS || "";
 
+const TESTNET4_API = "https://mempool.space/testnet4/api";
 app.set("trust proxy", 1);
 
 app.use(helmet());
