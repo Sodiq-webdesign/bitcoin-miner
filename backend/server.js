@@ -537,7 +537,20 @@ app.get(
   authenticate,
   (req, res) => {
     const address = process.env.BTC_RECEIVING_ADDRESS;
+app.get("/api/testnet/payments/wallet", authenticate, (req, res) => {
+  if (!BTC_TESTNET_RECEIVING_ADDRESS) {
+    return res.status(503).json({
+      success: false,
+      message: "Testnet4 receiving address is not configured yet."
+    });
+  }
 
+  res.json({
+    success: true,
+    network: "bitcoin-testnet4",
+    receiving_address: BTC_TESTNET_RECEIVING_ADDRESS
+  });
+});
     if (!address) {
       return res.status(503).json({
         success: false,
