@@ -524,6 +524,380 @@ app.get("/api/dashboard", authenticate, async (req, res) => {
 });
 
 
+// ==========================================
+// BITCOIN PAYMENT SYSTEM
+// ==========================================
+
+// GET CUSTOMER RECEIVING WALLET
+app.get(
+  "/api/payments/wallet",
+  authenticate,
+  (req, res) => {
+    const address = process.env.BTC_RECEIVING_ADDRESS;
+
+    if (!address) {
+      return res.status(503).json({
+        success: false,
+        message: "Bitcoin receiving wallet is not configured."
+      });
+    }
+
+    return res.json({
+      success: true,
+      network: "bitcoin-mainnet",
+      receiving_address: address
+    });
+  }
+);
+
+
+// CUSTOMER: SUBMIT BITCOIN PAYMENT
+app.post(
+  "/api/payments",
+  authenticate,
+  async (req, res) => {
+    try {
+      const amountBTC = String(req.body.amount_btc || "").trim();
+      const txid = String(req.body.txid || "").trim().toLowerCase();
+
+      if (!/^(0|[1-9]\d*)(\.\d{1,8})?$/.test(amountBTC)) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid BTC amount with up to 8 decimal places."
+        });
+      }
+
+      if (!/^[a-f0-9]{64}$/.test(txid)) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid 64-character Bitcoin transaction ID."
+        });
+      }
+
+      const [whole, fraction = ""] = amountBTC.split(".");
+      const amountSats =
+        BigInt(whole) * 100000000n +
+        BigInt(fraction.padEnd(8, "0"));
+
+      if (amountSats <= 0n || amountSats > 2100000000000000n) {
+        return res.status(400).json({
+          success: false,
+          message: "Payment amount is outside the valid Bitcoin supply range."
+        });
+      }
+
+      const result = await pool.query(
+        `INSERT INTO payments (
+          user_id,
+          amount_sats,
+          txid,
+          status
+        )
+        VALUES ($1, $2, $3, 'pending')
+        RETURNING id, amount_sats, txid, status, submitted_at`,
+        [req.user.id, amountSats.toString(), txid]
+      );
+
+      return res.status(201).json({
+        success: true,
+        message: "Payment submitted for verification.",
+        payment: result.rows[0]
+      });
+
+    } catch (error) {
+      if (error.code === "23505") {
+        return res.status(409).json({
+          success: false,
+          message: "This transaction ID has already been submitted."
+        });
+      }
+
+      console.error("Payment submission error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to submit payment."
+      });
+    }
+  }
+);
+
+
+// CUSTOMER: VIEW OWN PAYMENT HISTORY
+app.get(
+  "/api/payments",
+  authenticate,
+  async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           id,
+           amount_sats,
+           txid,
+           status,
+           submitted_at,
+           verified_at,
+           verification_note
+         FROM payments
+         WHERE user_id = $1
+         ORDER BY submitted_at DESC`,
+        [req.user.id]
+      );
+
+      return res.json({
+        success: true,
+        payments: result.rows
+      });
+
+    } catch (error) {
+      console.error("Payment history error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to load payment history."
+      });
+    }
+  }
+);
+
+
+// ADMIN: VIEW ALL PAYMENT SUBMISSIONS
+app.get(
+  "/api/admin/payments",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const result = await pool.query(
+        `SELECT
+           p.id,
+           p.user_id,
+           u.full_name,
+           u.email,
+           p.amount_sats,
+           p.txid,
+           p.status,
+           p.submitted_at,
+           p.verified_at,
+           p.verified_by,
+           p.verification_note
+         FROM payments p
+         JOIN users u ON u.id = p.user_id
+         ORDER BY p.submitted_at DESC`
+      );
+
+      return res.json({
+        success: true,
+        payments: result.rows
+      });
+
+    } catch (error) {
+      console.error("Admin payment lookup error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to load payment submissions."
+      });
+    }
+  }
+);
+
+
+// ADMIN: VERIFY BITCOIN PAYMENT ON BLOCKCHAIN
+app.post(
+  "/api/admin/payments/:id/verify",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const paymentId = Number(req.params.id);
+
+      if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid payment ID."
+        });
+      }
+
+      const paymentResult = await pool.query(
+        `SELECT *
+         FROM payments
+         WHERE id = $1
+         AND status = 'pending'`,
+        [paymentId]
+      );
+
+      if (paymentResult.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending payment not found."
+        });
+      }
+
+      const payment = paymentResult.rows[0];
+      const address = process.env.BTC_RECEIVING_ADDRESS;
+
+      if (!address) {
+        return res.status(503).json({
+          success: false,
+          message: "Receiving wallet is not configured."
+        });
+      }
+
+      const txResponse = await fetch(
+        `https://mempool.space/api/tx/${payment.txid}`,
+        { signal: AbortSignal.timeout(15000) }
+      );
+
+      if (!txResponse.ok) {
+        return res.status(422).json({
+          success: false,
+          message: "Bitcoin transaction was not found."
+        });
+      }
+
+      const transaction = await txResponse.json();
+
+      const receivedSats = transaction.vout
+        .filter(output => output.scriptpubkey_address === address)
+        .reduce((total, output) => total + BigInt(output.value), 0n);
+
+      if (receivedSats < BigInt(payment.amount_sats)) {
+        return res.status(422).json({
+          success: false,
+          message: "The transaction does not send the submitted amount to your receiving wallet."
+        });
+      }
+
+      if (!transaction.status.confirmed) {
+        return res.status(409).json({
+          success: false,
+          message: "Transaction is not yet confirmed on the Bitcoin blockchain."
+        });
+      }
+
+      const tipResponse = await fetch(
+        "https://mempool.space/api/blocks/tip/height",
+        { signal: AbortSignal.timeout(15000) }
+      );
+
+      if (!tipResponse.ok) {
+        throw new Error("Unable to check Bitcoin confirmation count.");
+      }
+
+      const tipHeight = Number(await tipResponse.text());
+      const confirmations =
+        tipHeight - transaction.status.block_height + 1;
+
+      if (confirmations < 1) {
+        return res.status(409).json({
+          success: false,
+          message: "Transaction needs at least one confirmation."
+        });
+      }
+
+      const update = await pool.query(
+        `UPDATE payments
+         SET status = 'confirmed',
+             verified_at = NOW(),
+             verified_by = $1,
+             verification_note = $2
+         WHERE id = $3
+         AND status = 'pending'
+         RETURNING id, status, verified_at`,
+        [
+          req.user.id,
+          `Blockchain verified. Confirmations: ${confirmations}.`,
+          paymentId
+        ]
+      );
+
+      if (update.rows.length === 0) {
+        return res.status(409).json({
+          success: false,
+          message: "Payment was already processed."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Bitcoin payment independently verified.",
+        confirmations,
+        payment: update.rows[0]
+      });
+
+    } catch (error) {
+      console.error("Payment verification error:", error.message);
+
+      return res.status(502).json({
+        success: false,
+        message: "Unable to verify the transaction right now. Please retry."
+      });
+    }
+  }
+);
+
+
+// ADMIN: REJECT PAYMENT
+app.post(
+  "/api/admin/payments/:id/reject",
+  authenticate,
+  requireAdmin,
+  async (req, res) => {
+    try {
+      const paymentId = Number(req.params.id);
+      const note = String(req.body.note || "").trim();
+
+      if (!Number.isSafeInteger(paymentId) || paymentId <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid payment ID."
+        });
+      }
+
+      if (!note || note.length > 500) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a rejection reason of up to 500 characters."
+        });
+      }
+
+      const result = await pool.query(
+        `UPDATE payments
+         SET status = 'rejected',
+             verified_at = NOW(),
+             verified_by = $1,
+             verification_note = $2
+         WHERE id = $3
+         AND status = 'pending'
+         RETURNING id, status, verified_at, verification_note`,
+        [req.user.id, note, paymentId]
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({
+          success: false,
+          message: "Pending payment not found."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Payment rejected.",
+        payment: result.rows[0]
+      });
+
+    } catch (error) {
+      console.error("Payment rejection error:", error.message);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to reject payment."
+      });
+    }
+  }
+);
+
  // ADMIN: VIEW ALL CUSTOMERS
 app.get(
   "/api/admin/customers",
